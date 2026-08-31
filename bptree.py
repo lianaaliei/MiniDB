@@ -90,3 +90,33 @@ class BPlusTree:
                     return
                 yield k, leaf.values[i]
             leaf = leaf.next
+
+    def scan_all(self):
+        yield from self.range_scan(None, None)
+
+    # ------------------------------------------------------------- mutation
+    def insert(self, key, value):
+        leaf = self._find_leaf(key)
+        i = bisect.bisect_left(leaf.keys, key)
+        if i < len(leaf.keys) and leaf.keys[i] == key:
+            # overwrite existing (un-tombstone if it was deleted)
+            leaf.values[i] = value
+            leaf.tombstones.discard(i)
+            return
+        leaf.keys.insert(i, key)
+        leaf.values.insert(i, value)
+        # shift tombstone indices that are >= i
+        leaf.tombstones = {t+1 if t >= i else t for t in leaf.tombstones}
+        self.size += 1
+
+        if len(leaf.keys) > self.order - 1:
+            self._split_leaf_chain(leaf)
+
+    def delete(self, key):
+        leaf = self._find_leaf(key)
+        i = bisect.bisect_left(leaf.keys, key)
+        if i < len(leaf.keys) and leaf.keys[i] == key and i not in leaf.tombstones:
+            leaf.tombstones.add(i)
+            self.size -= 1
+            return True
+        return False
