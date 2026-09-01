@@ -86,3 +86,56 @@ class Database:
     def _exec_select(self, stmt):
         table = self.tables[stmt.table]
         rows = self._get_rows_using_index(table, stmt.where)
+
+        if stmt.join:
+            jname, on_expr = stmt.join
+            jtable = self.tables[jname]
+            joined = []
+            for r in rows:
+                for jr in jtable.tree.scan_all():
+                    jrow = jr[1]
+                    combined = _NamespacedRow(stmt.table, r, jname, jrow)
+                    if _eval_expr(on_expr, combined):
+                        joined.append(combined)
+            rows = joined
+        else:
+            rows = [_NamespacedRow(stmt.table, r, None, None) for r in rows]
+
+        if stmt.where:
+            rows = [r for r in rows if _eval_expr(stmt.where, r)]
+
+        if stmt.group_by:
+            groups = {}
+            for r in rows:
+                key = tuple(r.get(g) for g in stmt.group_by)
+                groups.setdefault(key, []).append(r)
+            result = []
+            for key, grp in groups.items():
+                out = {}
+                for gcol, val in zip(stmt.group_by, key):
+                    out[gcol] = val
+                for sc in stmt.columns:
+                    if isinstance(sc.expr, FuncCall):
+                        out[sc.alias or f"{sc.expr.name}({_colname(sc.expr.arg)})"] = _agg(sc.expr, grp)
+                result.append(out)
+            rows_out = result
+        else:
+            any_agg = any(isinstance(sc.expr, FuncCall) for sc in stmt.columns)
+            if any_agg:
+                out = {}
+                for sc in stmt.columns:
+                    if isinstance(sc.expr, FuncCall):
+                        out[sc.alias or f"{sc.expr.name}({_colname(sc.expr.arg)})"] = _agg(sc.expr, rows)
+                    else:
+                        out[sc.alias or _colname(sc.expr)] = None
+                rows_out = [out]
+            else:
+                rows_out = []
+                for r in rows:
+                    out = {}
+                    for sc in stmt.columns:
+                        if isinstance(sc.expr, ColumnRef) and sc.expr.name == "*":
+                            out.update(r.flatten())
+                        else:
+                            out[sc.alias or _colname(sc.expr)] = _eval_expr(sc.expr, r)
+                    rows_out.append(out)
