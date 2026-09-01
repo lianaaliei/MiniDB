@@ -167,3 +167,35 @@ class BPlusTree:
                         self._split_internal(node)
                     return True
         return False
+
+    def _split_internal(self, node):
+        mid = len(node.keys) // 2
+        up_key = node.keys[mid]
+
+        new_node = BPlusInternal()
+        new_node.keys = node.keys[mid+1:]
+        new_node.children = node.children[mid+1:]
+
+        node.keys = node.keys[:mid]
+        node.children = node.children[:mid+1]
+
+        if node is self.root:
+            new_root = BPlusInternal()
+            new_root.keys = [up_key]
+            new_root.children = [node, new_node]
+            self.root = new_root
+            return
+
+        self._insert_into_parent(self.root, node, up_key, new_node)
+
+    # -------------------------------------------------------- diagnostics
+    def height(self):
+        h = 1
+        node = self.root
+        while not node.is_leaf():
+            h += 1
+            node = node.children[0]
+        return h
+
+    def __len__(self):
+        return self.size
