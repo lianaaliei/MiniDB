@@ -177,3 +177,64 @@ class Database:
                 table.tree.insert(k, new_row)
                 count += 1
         return count
+
+    def _exec_delete(self, stmt):
+        table = self.tables[stmt.table]
+        to_delete = []
+        for k, row in table.tree.scan_all():
+            ns = _NamespacedRow(stmt.table, row, None, None)
+            if stmt.where is None or _eval_expr(stmt.where, ns):
+                to_delete.append(k)
+        for k in to_delete:
+            table.tree.delete(k)
+        return len(to_delete)
+
+    # --------------------------------------------------------- persistence
+    def save(self, path):
+        with open(path, "wb") as f:
+            f.write(MAGIC)
+            f.write(struct.pack("<I", len(self.tables)))
+            for tname, table in self.tables.items():
+                _write_str(f, tname)
+                f.write(struct.pack("<I", len(table.columns)))
+                for cname, ctype, is_pk in table.columns:
+                    _write_str(f, cname)
+                    _write_str(f, ctype)
+                    f.write(struct.pack("<B", 1 if is_pk else 0))
+                rows = list(table.tree.scan_all())
+                f.write(struct.pack("<I", len(rows)))
+                for k, row in rows:
+                    f.write(struct.pack("<I", len(table.columns)))
+                    for cname, ctype, _ in table.columns:
+                        _write_value(f, row.get(cname), ctype)
+
+    @staticmethod
+    def load(path):
+        db = Database()
+        with open(path, "rb") as f:
+            magic = f.read(len(MAGIC))
+            if magic != MAGIC:
+                raise ValueError("Not a valid minidb file")
+            (n_tables,) = struct.unpack("<I", f.read(4))
+            for _ in range(n_tables):
+                tname = _read_str(f)
+                (n_cols,) = struct.unpack("<I", f.read(4))
+                columns = []
+                for _ in range(n_cols):
+                    cname = _read_str(f)
+                    ctype = _read_str(f)
+                    (is_pk,) = struct.unpack("<B", f.read(1))
+                    columns.append((cname, ctype, bool(is_pk)))
+                table = Table(tname, columns)
+                (n_rows,) = struct.unpack("<I", f.read(4))
+                for _ in range(n_rows):
+                    (n_vals,) = struct.unpack("<I", f.read(4))
+                    row = {}
+                    for cname, ctype, _pk in columns:
+                        row[cname] = _read_value(f, ctype)
+                    pk_val = row[table.pk] if table.pk else table._auto_id
+                    if not table.pk:
+                        table._auto_id += 1
+                    table.tree.insert(pk_val, row)
+                db.tables[tname] = table
+        return db
