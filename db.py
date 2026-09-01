@@ -43,3 +43,46 @@ class Table:
             if c == name:
                 return t
         return None
+
+
+class Database:
+    def __init__(self):
+        self.tables = {}
+
+    # ------------------------------------------------------------ execute
+    def execute(self, sql):
+        stmt = parse_sql(sql)
+        if isinstance(stmt, CreateTable):
+            return self._exec_create(stmt)
+        if isinstance(stmt, Insert):
+            return self._exec_insert(stmt)
+        if isinstance(stmt, Select):
+            return self._exec_select(stmt)
+        if isinstance(stmt, Update):
+            return self._exec_update(stmt)
+        if isinstance(stmt, Delete):
+            return self._exec_delete(stmt)
+        raise ValueError(f"Cannot execute {type(stmt)}")
+
+    def _exec_create(self, stmt):
+        self.tables[stmt.name] = Table(stmt.name, stmt.columns)
+        return f"Table '{stmt.name}' created."
+
+    def _exec_insert(self, stmt):
+        table = self.tables[stmt.table]
+        cols = stmt.columns or table.col_names()
+        if len(cols) != len(stmt.values):
+            raise ValueError("column/value count mismatch")
+        row = dict(zip(cols, stmt.values))
+        for c in table.col_names():
+            row.setdefault(c, None)
+        pk_val = row[table.pk] if table.pk else table._auto_id
+        if not table.pk:
+            table._auto_id += 1
+        table.tree.insert(pk_val, row)
+        return 1
+
+    # -------------------------------------------------------- select path
+    def _exec_select(self, stmt):
+        table = self.tables[stmt.table]
+        rows = self._get_rows_using_index(table, stmt.where)
