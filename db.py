@@ -139,3 +139,41 @@ class Database:
                         else:
                             out[sc.alias or _colname(sc.expr)] = _eval_expr(sc.expr, r)
                     rows_out.append(out)
+
+        if stmt.order_by:
+            col, direction = stmt.order_by
+            rows_out.sort(key=lambda r: (r.get(col) is None, r.get(col)),
+                           reverse=(direction == "DESC"))
+
+        if stmt.limit is not None:
+            rows_out = rows_out[:int(stmt.limit)]
+
+        return rows_out
+
+    def _get_rows_using_index(self, table, where):
+        """If WHERE is a simple comparison directly on the primary key,
+        use the B+ tree for an index scan (point lookup or range) instead
+        of a full table scan."""
+        if where is not None and table.pk:
+            simple = _extract_pk_condition(where, table.pk)
+            if simple is not None:
+                kind, lo, hi = simple
+                if kind == "eq":
+                    v = table.tree.get(lo)
+                    return [v] if v is not None else []
+                if kind == "range":
+                    return [v for k, v in table.tree.range_scan(lo, hi)]
+        return [v for k, v in table.tree.scan_all()]
+
+    def _exec_update(self, stmt):
+        table = self.tables[stmt.table]
+        count = 0
+        for k, row in list(table.tree.scan_all()):
+            ns = _NamespacedRow(stmt.table, row, None, None)
+            if stmt.where is None or _eval_expr(stmt.where, ns):
+                new_row = dict(row)
+                for col, val in stmt.assignments:
+                    new_row[col] = val
+                table.tree.insert(k, new_row)
+                count += 1
+        return count
