@@ -120,3 +120,50 @@ class BPlusTree:
             self.size -= 1
             return True
         return False
+
+    # -------------------------------------------------------- split logic
+    def _split_leaf_chain(self, leaf):
+        """Split an overflowing leaf, then propagate a split up through
+        ancestors as needed. We re-walk from the root each time to find
+        parents (simple, and fine at these tree sizes) rather than keeping
+        explicit parent pointers."""
+        mid = len(leaf.keys) // 2
+        new_leaf = BPlusLeaf()
+        new_leaf.keys = leaf.keys[mid:]
+        new_leaf.values = leaf.values[mid:]
+        new_leaf.tombstones = {t - mid for t in leaf.tombstones if t >= mid}
+        leaf.tombstones = {t for t in leaf.tombstones if t < mid}
+        leaf.keys = leaf.keys[:mid]
+        leaf.values = leaf.values[:mid]
+        new_leaf.next = leaf.next
+        leaf.next = new_leaf
+        separator = new_leaf.keys[0]
+
+        if leaf is self.root:
+            new_root = BPlusInternal()
+            new_root.keys = [separator]
+            new_root.children = [leaf, new_leaf]
+            self.root = new_root
+            return
+
+        self._insert_into_parent(self.root, leaf, separator, new_leaf)
+
+    def _insert_into_parent(self, node, left_child, separator, right_child):
+        """Recursively descend to find `node`'s child == left_child, insert
+        the new separator+right_child there, splitting internal nodes as
+        needed, all the way up to a new root if necessary."""
+        if node.is_leaf():
+            return False  # shouldn't happen
+        for idx, child in enumerate(node.children):
+            if child is left_child:
+                node.keys.insert(idx, separator)
+                node.children.insert(idx+1, right_child)
+                if len(node.children) > self.order:
+                    self._split_internal(node)
+                return True
+            if not child.is_leaf():
+                if self._insert_into_parent(child, left_child, separator, right_child):
+                    if len(node.children) > self.order:
+                        self._split_internal(node)
+                    return True
+        return False
