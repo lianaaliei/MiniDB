@@ -295,3 +295,54 @@ def _eval_expr(node, row):
         raise ValueError(node.op)
     raise ValueError(f"cannot evaluate {node}")
 
+
+def _agg(func, rows):
+    name = func.name
+    if name == "COUNT":
+        if isinstance(func.arg, ColumnRef) and func.arg.name == "*":
+            return len(rows)
+        return sum(1 for r in rows if _eval_expr(func.arg, r) is not None)
+    vals = [_eval_expr(func.arg, r) for r in rows]
+    vals = [v for v in vals if v is not None]
+    if not vals: return None
+    if name == "SUM": return sum(vals)
+    if name == "AVG": return sum(vals) / len(vals)
+    if name == "MIN": return min(vals)
+    if name == "MAX": return max(vals)
+    raise ValueError(name)
+
+
+def _extract_pk_condition(where, pk_name):
+    """Recognize `pk = X`, `pk > X` (etc, combinable via AND into a range),
+    or a lone comparison, and return ('eq', v, v) / ('range', lo, hi) / None."""
+    def is_pk_ref(node):
+        return isinstance(node, ColumnRef) and node.name == pk_name
+
+    def single(node):
+        if isinstance(node, BinOp) and node.op in ("=","<","<=",">",">="):
+            if is_pk_ref(node.left) and isinstance(node.right, Literal):
+                return node.op, node.right.value
+            if is_pk_ref(node.right) and isinstance(node.left, Literal):
+                flip = {"<":">", "<=":">=", ">":"<", ">=":"<="}
+                op = flip.get(node.op, node.op)
+                return op, node.left.value
+        return None
+
+    direct = single(where)
+    if direct:
+        op, val = direct
+        if op == "=": return ("eq", val, val)
+        if op in (">", ">="): return ("range", val, None)
+        if op in ("<", "<="): return ("range", None, val)
+
+    if isinstance(where, BinOp) and where.op == "AND":
+        l = single(where.left)
+        r = single(where.right)
+        if l and r:
+            lo = hi = None
+            for op, val in (l, r):
+                if op in (">", ">="): lo = val
+                if op in ("<", "<="): hi = val
+            if lo is not None or hi is not None:
+                return ("range", lo, hi)
+    return None
