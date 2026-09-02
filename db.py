@@ -256,3 +256,42 @@ class _NamespacedRow:
         if name in self.row1: return self.row1[name]
         if self.row2 is not None and name in self.row2: return self.row2[name]
         return None
+
+    def flatten(self):
+        out = dict(self.row1)
+        if self.row2 is not None:
+            out.update(self.row2)
+        return out
+
+
+# ---------------------------------------------------------- expression eval
+def _colname(expr):
+    if isinstance(expr, ColumnRef):
+        return expr.name
+    return "expr"
+
+def _eval_expr(node, row):
+    if isinstance(node, Literal):
+        return node.value
+    if isinstance(node, ColumnRef):
+        return row.get(node.name, node.table)
+    if isinstance(node, UnaryOp):
+        val = _eval_expr(node.operand, row)
+        if node.op == "NOT": return not val
+        raise ValueError(node.op)
+    if isinstance(node, BinOp):
+        if node.op == "AND":
+            return bool(_eval_expr(node.left, row)) and bool(_eval_expr(node.right, row))
+        if node.op == "OR":
+            return bool(_eval_expr(node.left, row)) or bool(_eval_expr(node.right, row))
+        l = _eval_expr(node.left, row)
+        r = _eval_expr(node.right, row)
+        if node.op == "=": return l == r
+        if node.op in ("!=", "<>"): return l != r
+        if node.op == "<": return l is not None and r is not None and l < r
+        if node.op == "<=": return l is not None and r is not None and l <= r
+        if node.op == ">": return l is not None and r is not None and l > r
+        if node.op == ">=": return l is not None and r is not None and l >= r
+        raise ValueError(node.op)
+    raise ValueError(f"cannot evaluate {node}")
+
