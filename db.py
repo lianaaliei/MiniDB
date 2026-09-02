@@ -238,3 +238,21 @@ class Database:
                     table.tree.insert(pk_val, row)
                 db.tables[tname] = table
         return db
+
+
+# --------------------------------------------------------------- row types
+class _NamespacedRow:
+    """Wraps one or two underlying rows (for joins) so column references
+    like `orders.user_id` or bare `user_id` both resolve correctly."""
+    def __init__(self, t1name, row1, t2name, row2):
+        self.t1name, self.row1 = t1name, row1
+        self.t2name, self.row2 = t2name, row2
+
+    def get(self, name, table=None):
+        if table:
+            if table == self.t1name: return self.row1.get(name)
+            if table == self.t2name and self.row2 is not None: return self.row2.get(name)
+            return None
+        if name in self.row1: return self.row1[name]
+        if self.row2 is not None and name in self.row2: return self.row2[name]
+        return None
