@@ -346,3 +346,36 @@ def _extract_pk_condition(where, pk_name):
             if lo is not None or hi is not None:
                 return ("range", lo, hi)
     return None
+
+
+# ------------------------------------------------------------- byte i/o
+def _write_str(f, s):
+    b = s.encode("utf-8")
+    f.write(struct.pack("<H", len(b)))
+    f.write(b)
+
+def _read_str(f):
+    (n,) = struct.unpack("<H", f.read(2))
+    return f.read(n).decode("utf-8")
+
+def _write_value(f, val, ctype):
+    if val is None:
+        f.write(struct.pack("<B", 0))
+        return
+    f.write(struct.pack("<B", 1))
+    if ctype in ("INT", "INTEGER"):
+        f.write(struct.pack("<q", int(val)))
+    elif ctype == "REAL":
+        f.write(struct.pack("<d", float(val)))
+    else:  # TEXT
+        _write_str(f, str(val))
+
+def _read_value(f, ctype):
+    (present,) = struct.unpack("<B", f.read(1))
+    if not present:
+        return None
+    if ctype in ("INT", "INTEGER"):
+        return struct.unpack("<q", f.read(8))[0]
+    if ctype == "REAL":
+        return struct.unpack("<d", f.read(8))[0]
+    return _read_str(f)
