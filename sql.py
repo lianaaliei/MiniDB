@@ -40,3 +40,45 @@ class Token:
     def __repr__(self):
         return f"Token({self.type},{self.value!r})"
 
+
+def tokenize(sql):
+    tokens = []
+    pos = 0
+    while pos < len(sql):
+        if sql[pos].isspace():
+            pos += 1
+            continue
+        m = TOKEN_RE.match(sql, pos)
+        if not m or m.end() == pos:
+            raise SyntaxError(f"Unexpected character at position {pos}: {sql[pos:pos+20]!r}")
+        pos = m.end()
+        if m.lastgroup == "STRING":
+            tokens.append(Token("STRING", m.group("STRING")[1:-1]))
+        elif m.lastgroup == "NUMBER":
+            text = m.group("NUMBER")
+            val = float(text) if "." in text else int(text)
+            tokens.append(Token("NUMBER", val))
+        elif m.lastgroup == "OP":
+            tokens.append(Token(m.group("OP"), m.group("OP")))
+        elif m.lastgroup == "IDENT":
+            word = m.group("IDENT")
+            up = word.upper()
+            if up in KEYWORDS:
+                tokens.append(Token(up, up))
+            else:
+                tokens.append(Token("IDENT", word))
+    tokens.append(Token("EOF", None))
+    return tokens
+
+
+# ---------------------------------------------------------------- AST nodes
+class CreateTable:
+    def __init__(self, name, columns):
+        self.name = name
+        self.columns = columns  # list of (name, type, is_pk)
+
+class Insert:
+    def __init__(self, table, columns, values):
+        self.table = table
+        self.columns = columns
+        self.values = values
