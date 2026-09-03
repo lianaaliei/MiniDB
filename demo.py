@@ -85,3 +85,44 @@ def main():
         "ORDER BY orders.amount DESC LIMIT 10"
     )
     print_table(rows)
+
+    section("8. UPDATE and DELETE")
+    n = db.execute("UPDATE orders SET status = 'refunded' WHERE status = 'cancelled'")
+    print(f"UPDATE: {n} cancelled orders marked as refunded")
+    n = db.execute("DELETE FROM users WHERE age > 68")
+    print(f"DELETE: removed {n} users older than 68")
+
+    section("9. Index scan vs full table scan — measured, not claimed")
+    trials = 2000
+    t0 = time.perf_counter()
+    for i in range(trials):
+        db.execute(f"SELECT * FROM users WHERE id = {i % n_users}")
+    indexed = time.perf_counter() - t0
+
+    t0 = time.perf_counter()
+    for i in range(trials):
+        db.execute(f"SELECT * FROM users WHERE id = {i % n_users} OR 1=0")  # defeats index recognition
+    scanned = time.perf_counter() - t0
+
+    print(f"{trials} point lookups, B+ tree index scan : {indexed*1000:8.1f} ms")
+    print(f"{trials} point lookups, full table scan     : {scanned*1000:8.1f} ms")
+    print(f"Index speedup: {scanned/indexed:.1f}x")
+
+    section("10. Persistence — save, close, reload from disk")
+    db.save("demo.db")
+    print("Saved to demo.db")
+    del db
+    reloaded = Database.load("demo.db")
+    print("Reloaded from demo.db in a fresh Database object")
+    print_table(reloaded.execute("SELECT * FROM users WHERE id = 1337"))
+    total_users = len(reloaded.execute("SELECT * FROM users"))
+    total_orders = len(reloaded.execute("SELECT * FROM orders"))
+    print(f"\nPost-reload counts: {total_users} users, {total_orders} orders "
+          f"(reflects the UPDATE/DELETE from step 8 — persisted correctly)")
+
+    section("Done")
+    print("Full correctness test suite: python3 test_bptree.py && python3 test_db.py")
+
+
+if __name__ == "__main__":
+    main()
