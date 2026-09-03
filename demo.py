@@ -42,3 +42,46 @@ def main():
     cities = ["Tehran","Shiraz","Isfahan","Mashhad","Tabriz"]
     statuses = ["pending","shipped","delivered","cancelled"]
     n_users, n_orders = 2000, 8000
+
+    t0 = time.perf_counter()
+    for i in range(n_users):
+        name = f"user_{i}"
+        age = random.randint(18, 70)
+        city = random.choice(cities)
+        db.execute(f"INSERT INTO users (id, name, age, city) VALUES ({i}, '{name}', {age}, '{city}')")
+    for i in range(n_orders):
+        uid = random.randint(0, n_users-1)
+        amount = round(random.uniform(5, 800), 2)
+        status = random.choice(statuses)
+        db.execute(f"INSERT INTO orders (id, user_id, amount, status) VALUES ({i}, {uid}, {amount}, '{status}')")
+    insert_time = time.perf_counter() - t0
+    print(f"Inserted {n_users} users and {n_orders} orders in {insert_time:.3f}s "
+          f"({(n_users+n_orders)/insert_time:.0f} rows/sec)")
+    print(f"B+ tree height for users index: {db.tables['users'].tree.height()}")
+    print(f"B+ tree height for orders index: {db.tables['orders'].tree.height()}")
+
+    section("3. SELECT — point lookup via B+ tree index")
+    print_table(db.execute("SELECT * FROM users WHERE id = 1337"))
+
+    section("4. SELECT — range scan via B+ tree (WHERE id BETWEEN ...)")
+    rows = db.execute("SELECT * FROM users WHERE id >= 100 AND id <= 110")
+    print_table(rows)
+
+    section("5. SELECT — filtered, sorted, limited")
+    rows = db.execute("SELECT name, age, city FROM users WHERE age > 65 ORDER BY age DESC LIMIT 8")
+    print_table(rows)
+
+    section("6. GROUP BY + aggregates")
+    rows = db.execute("SELECT city, COUNT(*) AS num_users FROM users GROUP BY city ORDER BY num_users DESC")
+    print_table(rows)
+
+    rows = db.execute("SELECT status, COUNT(*) AS n, SUM(amount) AS revenue FROM orders GROUP BY status")
+    print_table(rows)
+
+    section("7. JOIN — users with their delivered orders over 500")
+    rows = db.execute(
+        "SELECT users.name, users.city, orders.amount FROM users JOIN orders "
+        "ON users.id = orders.user_id WHERE orders.status = 'delivered' AND orders.amount > 500 "
+        "ORDER BY orders.amount DESC LIMIT 10"
+    )
+    print_table(rows)
