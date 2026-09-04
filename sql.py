@@ -180,3 +180,32 @@ class Parser:
             break
         self.expect(")")
         return CreateTable(name, columns)
+
+    def parse_insert(self):
+        self.expect("INSERT"); self.expect("INTO")
+        table = self.expect("IDENT").value
+        columns = None
+        if self.check("("):
+            self.advance()
+            columns = []
+            while True:
+                columns.append(self.expect("IDENT").value)
+                if self.check(","): self.advance(); continue
+                break
+            self.expect(")")
+        self.expect("VALUES")
+        self.expect("(")
+        values = []
+        while True:
+            values.append(self.parse_literal())
+            if self.check(","): self.advance(); continue
+            break
+        self.expect(")")
+        return Insert(table, columns, values)
+
+    def parse_literal(self):
+        tok = self.advance()
+        if tok.type == "NUMBER": return tok.value
+        if tok.type == "STRING": return tok.value
+        raise SyntaxError(f"Expected literal, got {tok.type}")
+
