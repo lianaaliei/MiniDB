@@ -274,3 +274,38 @@ class Parser:
                 self.advance(); continue
             break
         return cols
+
+    def parse_alias(self):
+        tok = self.advance()
+        if tok.type == "IDENT":
+            return tok.value
+        # allow keyword tokens to double as alias names (common in real SQL)
+        if tok.value and isinstance(tok.value, str):
+            return tok.value.lower()
+        raise SyntaxError(f"Expected alias name, got {tok.type}")
+
+    def parse_column_ref(self):
+        name = self.expect("IDENT").value
+        if self.check("."):
+            self.advance()
+            col = self.expect("IDENT").value
+            return ColumnRef(name, col)
+        return ColumnRef(None, name)
+
+    def parse_update(self):
+        self.expect("UPDATE")
+        table = self.expect("IDENT").value
+        self.expect("SET")
+        assignments = []
+        while True:
+            col = self.expect("IDENT").value
+            self.expect("=")
+            val = self.parse_literal()
+            assignments.append((col, val))
+            if self.check(","): self.advance(); continue
+            break
+        where = None
+        if self.check("WHERE"):
+            self.advance()
+            where = self.parse_expr()
+        return Update(table, assignments, where)
