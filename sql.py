@@ -209,3 +209,68 @@ class Parser:
         if tok.type == "STRING": return tok.value
         raise SyntaxError(f"Expected literal, got {tok.type}")
 
+    def parse_select(self):
+        self.expect("SELECT")
+        columns = self.parse_select_columns()
+        self.expect("FROM")
+        table = self.expect("IDENT").value
+        join = None
+        if self.check("JOIN"):
+            self.advance()
+            jtable = self.expect("IDENT").value
+            self.expect("ON")
+            on_expr = self.parse_expr()
+            join = (jtable, on_expr)
+        where = None
+        if self.check("WHERE"):
+            self.advance()
+            where = self.parse_expr()
+        group_by = None
+        if self.check("GROUP"):
+            self.advance(); self.expect("BY")
+            group_by = [self.parse_column_ref().name]
+            while self.check(","):
+                self.advance(); group_by.append(self.parse_column_ref().name)
+        order_by = None
+        if self.check("ORDER"):
+            self.advance(); self.expect("BY")
+            col_ref = self.parse_column_ref()
+            direction = "ASC"
+            if self.check("ASC"): self.advance()
+            elif self.check("DESC"): self.advance(); direction = "DESC"
+            order_by = (col_ref.name, direction)
+        limit = None
+        if self.check("LIMIT"):
+            self.advance()
+            limit = self.expect("NUMBER").value
+        return Select(columns, table, join, where, group_by, order_by, limit)
+
+    def parse_select_columns(self):
+        cols = []
+        while True:
+            if self.check("*"):
+                self.advance()
+                cols.append(SelectCol(ColumnRef(None, "*")))
+            elif self.peek().type in ("COUNT","SUM","AVG","MIN","MAX"):
+                fname = self.advance().type
+                self.expect("(")
+                if self.check("*"):
+                    self.advance()
+                    arg = ColumnRef(None, "*")
+                else:
+                    arg = self.parse_column_ref()
+                self.expect(")")
+                alias = None
+                if self.check("AS"):
+                    self.advance(); alias = self.parse_alias()
+                cols.append(SelectCol(FuncCall(fname, arg), alias))
+            else:
+                ref = self.parse_column_ref()
+                alias = None
+                if self.check("AS"):
+                    self.advance(); alias = self.parse_alias()
+                cols.append(SelectCol(ref, alias))
+            if self.check(","):
+                self.advance(); continue
+            break
+        return cols
