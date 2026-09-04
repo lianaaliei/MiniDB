@@ -126,3 +126,57 @@ class Literal:
 class FuncCall:
     def __init__(self, name, arg):
         self.name, self.arg = name, arg
+
+
+class Parser:
+    def __init__(self, tokens):
+        self.tokens = tokens
+        self.pos = 0
+
+    def peek(self):
+        return self.tokens[self.pos]
+
+    def advance(self):
+        tok = self.tokens[self.pos]
+        self.pos += 1
+        return tok
+
+    def expect(self, type_):
+        tok = self.advance()
+        if tok.type != type_:
+            raise SyntaxError(f"Expected {type_} but got {tok.type} ({tok.value!r}) at token {self.pos}")
+        return tok
+
+    def check(self, type_):
+        return self.peek().type == type_
+
+    # ------------------------------------------------------------ statement
+    def parse_statement(self):
+        tok = self.peek()
+        if tok.type == "CREATE": return self.parse_create()
+        if tok.type == "INSERT": return self.parse_insert()
+        if tok.type == "SELECT": return self.parse_select()
+        if tok.type == "UPDATE": return self.parse_update()
+        if tok.type == "DELETE": return self.parse_delete()
+        raise SyntaxError(f"Unknown statement start: {tok.type}")
+
+    def parse_create(self):
+        self.expect("CREATE"); self.expect("TABLE")
+        name = self.expect("IDENT").value
+        self.expect("(")
+        columns = []
+        while True:
+            col_name = self.expect("IDENT").value
+            type_tok = self.advance()
+            if type_tok.type not in ("INT","INTEGER","TEXT","REAL"):
+                raise SyntaxError(f"Expected type, got {type_tok.type}")
+            is_pk = False
+            if self.check("PRIMARY"):
+                self.advance(); self.expect("KEY")
+                is_pk = True
+            columns.append((col_name, type_tok.type, is_pk))
+            if self.check(","):
+                self.advance(); continue
+            break
+        self.expect(")")
+        return CreateTable(name, columns)
