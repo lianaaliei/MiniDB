@@ -82,3 +82,47 @@ class Insert:
         self.table = table
         self.columns = columns
         self.values = values
+
+class SelectCol:
+    def __init__(self, expr, alias=None):
+        self.expr = expr
+        self.alias = alias
+
+class Select:
+    def __init__(self, columns, table, join=None, where=None,
+                 group_by=None, order_by=None, limit=None):
+        self.columns = columns
+        self.table = table
+        self.join = join
+        self.where = where
+        self.group_by = group_by
+        self.order_by = order_by
+        self.limit = limit
+
+class Update:
+    def __init__(self, table, assignments, where):
+        self.table = table
+        self.assignments = assignments
+        self.where = where
+
+class Delete:
+    def __init__(self, table, where):
+        self.table = table
+        self.where = where
+
+# expression nodes
+class BinOp:
+    def __init__(self, op, left, right):
+        self.op, self.left, self.right = op, left, right
+class UnaryOp:
+    def __init__(self, op, operand):
+        self.op, self.operand = op, operand
+class ColumnRef:
+    def __init__(self, table, name):
+        self.table, self.name = table, name
+class Literal:
+    def __init__(self, value):
+        self.value = value
+class FuncCall:
+    def __init__(self, name, arg):
+        self.name, self.arg = name, arg
