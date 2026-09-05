@@ -309,3 +309,33 @@ class Parser:
             self.advance()
             where = self.parse_expr()
         return Update(table, assignments, where)
+
+    def parse_delete(self):
+        self.expect("DELETE"); self.expect("FROM")
+        table = self.expect("IDENT").value
+        where = None
+        if self.check("WHERE"):
+            self.advance()
+            where = self.parse_expr()
+        return Delete(table, where)
+
+    # --------------------------------------------------- expression parsing
+    # precedence: OR < AND < NOT < comparison < primary
+    def parse_expr(self):
+        return self.parse_or()
+
+    def parse_or(self):
+        left = self.parse_and()
+        while self.check("OR"):
+            self.advance()
+            right = self.parse_and()
+            left = BinOp("OR", left, right)
+        return left
+
+    def parse_and(self):
+        left = self.parse_not()
+        while self.check("AND"):
+            self.advance()
+            right = self.parse_not()
+            left = BinOp("AND", left, right)
+        return left
