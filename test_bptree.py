@@ -57,3 +57,47 @@ def test_updates(n=1000, order=5, seed=3):
         assert got == expect, f"update check failed at {k}: {got} != {expect}"
     assert len(tree) == n, "size should not change on overwrite"
     print(f"  [PASS] updates (overwrite existing keys) n={n}")
+
+
+def test_delete(n=2000, order=6, seed=4):
+    random.seed(seed)
+    keys = list(range(n))
+    random.shuffle(keys)
+    tree = BPlusTree(order=order)
+    for k in keys:
+        tree.insert(k, k)
+
+    to_delete = set(random.sample(range(n), n//3))
+    for k in to_delete:
+        ok = tree.delete(k)
+        assert ok, f"delete({k}) should succeed"
+    assert len(tree) == n - len(to_delete)
+
+    for k in range(n):
+        got = tree.get(k)
+        if k in to_delete:
+            assert got is None, f"deleted key {k} should return None, got {got}"
+        else:
+            assert got == k, f"surviving key {k} should still be present"
+
+    remaining_scan = [k for k, v in tree.scan_all()]
+    expected_remaining = sorted(set(range(n)) - to_delete)
+    assert remaining_scan == expected_remaining, "range scan after delete should skip tombstones"
+
+    assert tree.delete(-999) is False, "deleting nonexistent key should return False"
+    print(f"  [PASS] delete n={n}, deleted={len(to_delete)}, remaining scan correct, tombstones skipped")
+
+
+def test_various_orders(n=1500):
+    for order in [4, 5, 8, 16, 32, 100]:
+        random.seed(order)
+        keys = list(range(n))
+        random.shuffle(keys)
+        tree = BPlusTree(order=order)
+        for k in keys:
+            tree.insert(k, k*2)
+        scan = [k for k, v in tree.scan_all()]
+        assert scan == list(range(n)), f"order={order} scan failed"
+        for k in range(0, n, 97):
+            assert tree.get(k) == k*2
+        print(f"  [PASS] order={order:4d}  height={tree.height()}  n={n}")
