@@ -339,3 +339,41 @@ class Parser:
             right = self.parse_not()
             left = BinOp("AND", left, right)
         return left
+
+    def parse_not(self):
+        if self.check("NOT"):
+            self.advance()
+            return UnaryOp("NOT", self.parse_not())
+        return self.parse_comparison()
+
+    def parse_comparison(self):
+        left = self.parse_primary()
+        if self.peek().type in ("=","!=","<>","<","<=",">",">="):
+            op = self.advance().type
+            right = self.parse_primary()
+            return BinOp(op, left, right)
+        return left
+
+    def parse_primary(self):
+        tok = self.peek()
+        if tok.type == "(":
+            self.advance()
+            expr = self.parse_expr()
+            self.expect(")")
+            return expr
+        if tok.type == "NUMBER":
+            self.advance(); return Literal(tok.value)
+        if tok.type == "STRING":
+            self.advance(); return Literal(tok.value)
+        if tok.type == "IDENT":
+            return self.parse_column_ref()
+        raise SyntaxError(f"Unexpected token in expression: {tok.type}")
+
+
+def parse_sql(sql):
+    tokens = tokenize(sql)
+    parser = Parser(tokens)
+    stmt = parser.parse_statement()
+    if not parser.check("EOF"):
+        raise SyntaxError(f"Trailing tokens after statement: {parser.peek()}")
+    return stmt
