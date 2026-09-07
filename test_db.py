@@ -44,3 +44,46 @@ def test_full_scan_and_count(db, users_ref):
     for g, r in zip(got_sorted, ref_sorted):
         assert g == r, f"row mismatch: {g} vs {r}"
     print(f"  [PASS] full scan SELECT * FROM users  ({len(got)} rows, all fields match)")
+
+
+def test_where_equality_pk(db, users_ref):
+    target_id = 137
+    got = db.execute(f"SELECT * FROM users WHERE id = {target_id}")
+    ref = [r for r in users_ref if r["id"] == target_id]
+    assert got == ref, f"{got} != {ref}"
+    print(f"  [PASS] WHERE id = {target_id} (primary key point lookup via B+ tree index)")
+
+
+def test_where_range_pk(db, users_ref):
+    lo, hi = 50, 120
+    got = db.execute(f"SELECT * FROM users WHERE id >= {lo} AND id <= {hi}")
+    ref = sorted([r for r in users_ref if lo <= r["id"] <= hi], key=lambda r: r["id"])
+    got_sorted = sorted(got, key=lambda r: r["id"])
+    assert got_sorted == ref, f"range mismatch: got {len(got_sorted)} expected {len(ref)}"
+    print(f"  [PASS] WHERE id BETWEEN {lo} AND {hi} (B+ tree range scan), {len(ref)} rows")
+
+
+def test_where_non_indexed(db, users_ref):
+    got = db.execute("SELECT * FROM users WHERE age > 60 AND city = 'Tehran'")
+    ref = sorted([r for r in users_ref if r["age"] > 60 and r["city"] == "Tehran"], key=lambda r: r["id"])
+    got_sorted = sorted(got, key=lambda r: r["id"])
+    assert got_sorted == ref, f"mismatch: got {len(got_sorted)} expected {len(ref)}"
+    print(f"  [PASS] WHERE age > 60 AND city = 'Tehran' (full scan + filter), {len(ref)} rows")
+
+
+def test_order_by_limit(db, users_ref):
+    got = db.execute("SELECT id, name, age FROM users ORDER BY age DESC LIMIT 5")
+    ref = sorted(users_ref, key=lambda r: -r["age"])[:5]
+    ref_proj = [{"id": r["id"], "name": r["name"], "age": r["age"]} for r in ref]
+    assert got == ref_proj, f"{got} != {ref_proj}"
+    print(f"  [PASS] ORDER BY age DESC LIMIT 5 -> {[r['age'] for r in got]}")
+
+
+def test_group_by_count(db, users_ref):
+    got = db.execute("SELECT city, COUNT(*) AS n FROM users GROUP BY city")
+    ref = {}
+    for r in users_ref:
+        ref[r["city"]] = ref.get(r["city"], 0) + 1
+    got_map = {r["city"]: r["n"] for r in got}
+    assert got_map == ref, f"{got_map} != {ref}"
+    print(f"  [PASS] GROUP BY city, COUNT(*) -> {got_map}")
