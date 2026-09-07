@@ -87,3 +87,46 @@ def test_group_by_count(db, users_ref):
     got_map = {r["city"]: r["n"] for r in got}
     assert got_map == ref, f"{got_map} != {ref}"
     print(f"  [PASS] GROUP BY city, COUNT(*) -> {got_map}")
+
+
+def test_aggregate_functions(db, orders_ref):
+    got = db.execute("SELECT SUM(amount) AS total, AVG(amount) AS avg, MIN(amount) AS mn, MAX(amount) AS mx FROM orders")[0]
+    amounts = [r["amount"] for r in orders_ref]
+    assert abs(got["total"] - sum(amounts)) < 1e-6, f"{got['total']} != {sum(amounts)}"
+    assert abs(got["avg"] - sum(amounts)/len(amounts)) < 1e-6
+    assert abs(got["mn"] - min(amounts)) < 1e-6
+    assert abs(got["mx"] - max(amounts)) < 1e-6
+    print(f"  [PASS] SUM/AVG/MIN/MAX(amount) -> total={got['total']:.2f} avg={got['avg']:.2f} min={got['mn']} max={got['mx']}")
+
+
+def test_group_by_aggregate(db, orders_ref):
+    got = db.execute("SELECT status, COUNT(*) AS n, SUM(amount) AS total FROM orders GROUP BY status")
+    ref = {}
+    for r in orders_ref:
+        s = r["status"]
+        if s not in ref: ref[s] = {"n": 0, "total": 0.0}
+        ref[s]["n"] += 1
+        ref[s]["total"] += r["amount"]
+    for row in got:
+        s = row["status"]
+        assert row["n"] == ref[s]["n"], f"count mismatch for {s}"
+        assert abs(row["total"] - ref[s]["total"]) < 1e-6, f"sum mismatch for {s}"
+    assert len(got) == len(ref)
+    print(f"  [PASS] GROUP BY status, COUNT(*), SUM(amount) -> {len(got)} groups, all match")
+
+
+def test_join(db, users_ref, orders_ref):
+    got = db.execute(
+        "SELECT users.name, orders.amount FROM users JOIN orders ON users.id = orders.user_id "
+        "WHERE orders.status = 'delivered' LIMIT 100000"
+    )
+    users_by_id = {u["id"]: u for u in users_ref}
+    ref = []
+    for o in orders_ref:
+        if o["status"] == "delivered":
+            u = users_by_id[o["user_id"]]
+            ref.append({"name": u["name"], "amount": o["amount"]})
+    got_sorted = sorted(got, key=lambda r: (r["name"], r["amount"]))
+    ref_sorted = sorted(ref, key=lambda r: (r["name"], r["amount"]))
+    assert got_sorted == ref_sorted, f"join mismatch: got {len(got_sorted)} expected {len(ref_sorted)}"
+    print(f"  [PASS] JOIN users/orders WHERE status='delivered' -> {len(got)} rows match reference nested-loop join")
