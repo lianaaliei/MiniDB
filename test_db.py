@@ -173,3 +173,43 @@ def test_persistence(tmp_path="test_persist.db"):
     import os
     os.remove(tmp_path)
     print(f"  [PASS] save() -> close -> load() round trip: {len(rows)} rows, delete/update both survived disk persistence")
+
+
+def test_index_speedup_benchmark(db, n_users):
+    import time
+    trials = 400
+    t0 = time.perf_counter()
+    for i in range(trials):
+        db.execute(f"SELECT * FROM users WHERE id = {i % n_users}")
+    indexed_time = time.perf_counter() - t0
+
+    # force a full scan by using a non-indexed-recognizable condition
+    t0 = time.perf_counter()
+    for i in range(trials):
+        db.execute(f"SELECT * FROM users WHERE id = {i % n_users} OR 1=0")
+    scan_time = time.perf_counter() - t0
+
+    print(f"  [INFO] {trials} point lookups via B+ tree index: {indexed_time*1000:.1f}ms")
+    print(f"  [INFO] {trials} equivalent full table scans:    {scan_time*1000:.1f}ms")
+    print(f"  [INFO] index speedup: {scan_time/indexed_time:.1f}x")
+
+
+if __name__ == "__main__":
+    print("Setting up test database (500 users, 1500 orders)...")
+    db, users_ref, orders_ref = setup_db()
+    print("\nRunning cross-validated query tests...")
+    test_full_scan_and_count(db, users_ref)
+    test_where_equality_pk(db, users_ref)
+    test_where_range_pk(db, users_ref)
+    test_where_non_indexed(db, users_ref)
+    test_order_by_limit(db, users_ref)
+    test_group_by_count(db, users_ref)
+    test_aggregate_functions(db, orders_ref)
+    test_group_by_aggregate(db, orders_ref)
+    test_join(db, users_ref, orders_ref)
+    test_update(db, users_ref)
+    test_delete(db)
+    test_persistence()
+    print("\nBenchmarking index scan vs full table scan...")
+    test_index_speedup_benchmark(db, 500)
+    print("\nALL DATABASE TESTS PASSED.")
