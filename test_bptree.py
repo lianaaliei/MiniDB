@@ -101,3 +101,51 @@ def test_various_orders(n=1500):
         for k in range(0, n, 97):
             assert tree.get(k) == k*2
         print(f"  [PASS] order={order:4d}  height={tree.height()}  n={n}")
+
+
+def test_string_keys():
+    tree = BPlusTree(order=8)
+    words = ["banana","apple","cherry","date","fig","grape","kiwi","lemon",
+             "mango","nectarine","orange","peach","quince","raspberry"]
+    for i, w in enumerate(words):
+        tree.insert(w, i)
+    scan = [k for k,v in tree.scan_all()]
+    assert scan == sorted(words), "string keys should scan in lexical order"
+    assert tree.get("mango") == words.index("mango")
+    got = [k for k,v in tree.range_scan("date","mango")]
+    expected = [w for w in sorted(words) if "date" <= w <= "mango"]
+    assert got == expected
+    print(f"  [PASS] string keys, lexical ordering and range scan correct")
+
+
+def test_duplicate_insert_order_independence():
+    """Insert the same key set in many different random orders; the
+    resulting sorted scan must always be identical."""
+    n = 800
+    base_keys = list(range(n))
+    reference = None
+    for trial in range(6):
+        random.seed(100+trial)
+        keys = base_keys[:]
+        random.shuffle(keys)
+        tree = BPlusTree(order=6+trial)
+        for k in keys:
+            tree.insert(k, k)
+        scan = [k for k,v in tree.scan_all()]
+        if reference is None:
+            reference = scan
+        else:
+            assert scan == reference, f"trial {trial} produced different scan order"
+    print(f"  [PASS] insertion-order independence across 6 trials confirmed")
+
+
+if __name__ == "__main__":
+    print("Running B+ tree correctness test suite...")
+    test_insert_and_get()
+    test_range_scan()
+    test_updates()
+    test_delete()
+    test_various_orders()
+    test_string_keys()
+    test_duplicate_insert_order_independence()
+    print("\nALL B+ TREE TESTS PASSED.")
