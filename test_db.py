@@ -2,7 +2,7 @@
 Cross-validation tests: for every SQL query run through the engine, an
 equivalent computation is done in plain Python (lists/dicts, no SQL) over
 the same source data, and the two results must match exactly. This is the
-same testing strategy used for the B+ tree — trust nothing, verify against
+same testing strategy used for the B+ tree: trust nothing, verify against
 an independent ground truth.
 """
 import random

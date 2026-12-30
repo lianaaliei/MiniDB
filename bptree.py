@@ -1,5 +1,5 @@
 """
-bptree.py — A real B+ Tree, implemented from scratch.
+bptree.py: A real B+ Tree, implemented from scratch.
 
 This is the same family of data structure that powers indexes in SQLite,
 PostgreSQL, and MySQL's InnoDB. Properties maintained:
@@ -7,7 +7,7 @@ PostgreSQL, and MySQL's InnoDB. Properties maintained:
   - Internal nodes hold only routing keys; all actual (key, value) pairs
     live in leaves
   - Leaves are linked left-to-right, so a range scan ("WHERE id BETWEEN
-    x AND y") never has to revisit internal nodes — just walk the
+    x AND y") never has to revisit internal nodes, just walk the
     leaf chain
   - Insertion that overflows a node splits it and pushes a separator key
     up to the parent, recursively, growing the tree upward from the root
@@ -15,7 +15,7 @@ PostgreSQL, and MySQL's InnoDB. Properties maintained:
 
 Deletion here uses tombstone marking (mark-and-skip) rather than full
 node merging/rebalancing. This is a deliberate, common simplification
-(several real embedded stores do the same and compact later) — full
+(several real embedded stores do the same and compact later), full
 B+ tree deletion with borrowing/merging is a separate, large piece of
 complexity that doesn't change what this data structure teaches.
 """
@@ -74,7 +74,7 @@ class BPlusTree:
 
     def range_scan(self, lo=None, hi=None):
         """Yield (key, value) for lo <= key <= hi (either bound optional),
-        walking the leaf linked list — O(log n) to find start, O(k) to
+        walking the leaf linked list: O(log n) to find start, O(k) to
         stream k results, no re-descent of internal nodes."""
         leaf = self.root
         while not leaf.is_leaf():

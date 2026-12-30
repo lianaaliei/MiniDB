@@ -1,5 +1,5 @@
 """
-db.py — Storage engine + query executor. This is where the B+ tree and the
+db.py: Storage engine + query executor. This is where the B+ tree and the
 SQL parser become an actual queryable database, including binary
 persistence to disk (close the process, reopen the file, data is still
 there).
@@ -14,7 +14,7 @@ Design:
     in the demo, so the speed difference is not asserted, it's measured.
   - Persistence is a simple whole-database binary dump: each table's schema
     plus every live row, written with manual struct packing / length-
-    prefixed strings — no pickle, no json, no sqlite3. Reading it back
+    prefixed strings: no pickle, no json, no sqlite3. Reading it back
     rebuilds each B+ tree from scratch by replaying inserts in file order.
 """
 

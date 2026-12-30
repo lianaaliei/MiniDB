@@ -1,5 +1,5 @@
 """
-demo.py — An end-to-end walkthrough of MiniDB: create tables, insert data,
+demo.py: An end-to-end walkthrough of MiniDB: create tables, insert data,
 run real SQL queries (including a JOIN, GROUP BY, and an ORDER BY/LIMIT),
 show the B+ tree index paying off on a timing benchmark, then persist to
 disk and reload to prove the data survives.

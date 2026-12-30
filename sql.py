@@ -1,5 +1,5 @@
 """
-sql.py — A hand-written SQL tokenizer and recursive-descent parser.
+sql.py: A hand-written SQL tokenizer and recursive-descent parser.
 
 Supports:
   CREATE TABLE name (col TYPE [PRIMARY KEY], ...)
