@@ -37,7 +37,7 @@ def main():
     print(db.execute("CREATE TABLE users (id INT PRIMARY KEY, name TEXT, age INT, city TEXT)"))
     print(db.execute("CREATE TABLE orders (id INT PRIMARY KEY, user_id INT, amount REAL, status TEXT)"))
 
-    section("2. INSERT — populating with synthetic data")
+    section("2. INSERT · populating with synthetic data")
     random.seed(7)
     cities = ["Tehran","Shiraz","Isfahan","Mashhad","Tabriz"]
     statuses = ["pending","shipped","delivered","cancelled"]
@@ -60,14 +60,14 @@ def main():
     print(f"B+ tree height for users index: {db.tables['users'].tree.height()}")
     print(f"B+ tree height for orders index: {db.tables['orders'].tree.height()}")
 
-    section("3. SELECT — point lookup via B+ tree index")
+    section("3. SELECT · point lookup via B+ tree index")
     print_table(db.execute("SELECT * FROM users WHERE id = 1337"))
 
-    section("4. SELECT — range scan via B+ tree (WHERE id BETWEEN ...)")
+    section("4. SELECT · range scan via B+ tree (WHERE id BETWEEN ...)")
     rows = db.execute("SELECT * FROM users WHERE id >= 100 AND id <= 110")
     print_table(rows)
 
-    section("5. SELECT — filtered, sorted, limited")
+    section("5. SELECT · filtered, sorted, limited")
     rows = db.execute("SELECT name, age, city FROM users WHERE age > 65 ORDER BY age DESC LIMIT 8")
     print_table(rows)
 
@@ -78,7 +78,7 @@ def main():
     rows = db.execute("SELECT status, COUNT(*) AS n, SUM(amount) AS revenue FROM orders GROUP BY status")
     print_table(rows)
 
-    section("7. JOIN — users with their delivered orders over 500")
+    section("7. JOIN · users with their delivered orders over 500")
     rows = db.execute(
         "SELECT users.name, users.city, orders.amount FROM users JOIN orders "
         "ON users.id = orders.user_id WHERE orders.status = 'delivered' AND orders.amount > 500 "
@@ -92,7 +92,7 @@ def main():
     n = db.execute("DELETE FROM users WHERE age > 68")
     print(f"DELETE: removed {n} users older than 68")
 
-    section("9. Index scan vs full table scan — measured, not claimed")
+    section("9. Index scan vs full table scan, measured, not claimed")
     trials = 2000
     t0 = time.perf_counter()
     for i in range(trials):
@@ -108,7 +108,7 @@ def main():
     print(f"{trials} point lookups, full table scan     : {scanned*1000:8.1f} ms")
     print(f"Index speedup: {scanned/indexed:.1f}x")
 
-    section("10. Persistence — save, close, reload from disk")
+    section("10. Persistence · save, close, reload from disk")
     db.save("demo.db")
     print("Saved to demo.db")
     del db
@@ -118,7 +118,7 @@ def main():
     total_users = len(reloaded.execute("SELECT * FROM users"))
     total_orders = len(reloaded.execute("SELECT * FROM orders"))
     print(f"\nPost-reload counts: {total_users} users, {total_orders} orders "
-          f"(reflects the UPDATE/DELETE from step 8 — persisted correctly)")
+          f"(reflects the UPDATE/DELETE from step 8, persisted correctly)")
 
     section("Done")
     print("Full correctness test suite: python3 test_bptree.py && python3 test_db.py")
